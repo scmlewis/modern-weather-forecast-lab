@@ -125,11 +125,11 @@ export function SearchBar({
   }, []);
 
   return (
-    <form className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3" onSubmit={handleSubmit}>
+    <form className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5" onSubmit={handleSubmit}>
       <label className="relative flex-1">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500 dark:text-slate-300" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-slate-300" />
         <input
-          className="control-glass h-12 w-full px-12 py-4 text-sm font-medium placeholder:text-slate-500 dark:placeholder:text-slate-300 sm:h-14"
+          className="control-glass h-10 w-full px-10 py-2 text-sm font-medium placeholder:text-slate-500 dark:placeholder:text-slate-300 sm:h-11"
           onBlur={() => {
             if (blurTimeoutRef.current !== null) {
               window.clearTimeout(blurTimeoutRef.current);
@@ -195,22 +195,22 @@ export function SearchBar({
           </div>
         )}
       </label>
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-2.5">
         <button
-          className="control-glass h-12 w-full bg-slate-900 px-6 py-4 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300 sm:h-14 sm:w-auto"
+          className="control-glass h-10 w-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300 sm:h-11 sm:w-auto"
           disabled={loading || !trimmedQuery}
           type="submit"
         >
           {loading ? 'Searching...' : 'Search'}
         </button>
         <button
-          className="control-glass inline-flex h-12 w-full items-center justify-center gap-2 px-5 py-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:h-14 sm:w-auto"
+          className="control-glass inline-flex h-10 w-full items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:h-11 sm:w-auto"
           disabled={loading || locating}
           onClick={onLocate}
           type="button"
           title="Use current location"
         >
-          <LocateFixed className="h-5 w-5" />
+          <LocateFixed className="h-4 w-4" />
           <span>{locating ? 'Locating...' : 'Current'}</span>
         </button>
       </div>

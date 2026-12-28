@@ -36,14 +36,14 @@ export const HourlyChart = memo(function HourlyChart({
   );
 
   return (
-    <section className="glass-card p-4 sm:p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-slate-950 dark:text-white">Hourly Temperature</h2>
+    <section className="glass-card p-4 sm:p-5">
+      <div className="mb-2.5 flex items-center justify-between">
+        <h2 className="text-base font-bold text-slate-950 dark:text-white sm:text-lg">Hourly Temperature</h2>
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
           Next {hoursToShow} hrs
         </span>
       </div>
-      <div className="h-60 w-full text-slate-700 dark:text-slate-300 sm:h-72">
+      <div className="h-48 w-full text-slate-700 dark:text-slate-300 sm:h-56">
         <ResponsiveContainer height="100%" width="100%">
           <AreaChart data={chartData} margin={{ left: -20, right: 10, top: 10 }}>
             <defs>

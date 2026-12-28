@@ -39,50 +39,50 @@ export const AirQualityCard = memo(function AirQualityCard({ data, loading }: Ai
   const levelInfo = AQI_LEVELS[data.level];
 
   return (
-    <section className="glass-card p-5 sm:p-6">
+    <section className="glass-card p-4 sm:p-5">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-600 dark:text-slate-300">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-600 dark:text-slate-300">
             Air Quality
           </p>
-          <h2 className="mt-2 text-2xl font-black text-slate-950 dark:text-white">
+          <h2 className="mt-1 text-lg font-black text-slate-950 dark:text-white sm:text-xl">
             Health Impact
           </h2>
         </div>
-        <div className={`rounded-full px-3 py-1 text-xs font-bold text-white ${levelInfo.bgClass}`}>
+        <div className={`rounded-full px-2.5 py-0.5 text-xs font-bold text-white ${levelInfo.bgClass}`}>
           {levelInfo.label}
         </div>
       </div>
 
-      <div className="mt-6 flex items-start gap-6">
+      <div className="mt-3.5 flex items-center gap-4">
         <div className="flex-1">
-          <p className="text-6xl font-black leading-none text-slate-950 dark:text-white sm:text-7xl">
+          <p className="text-4xl font-black leading-none text-slate-950 dark:text-white sm:text-5xl">
             {data.usAqi}
           </p>
-          <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+          <p className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-200">
             US AQI
           </p>
         </div>
-        <div className="flex-1 space-y-3">
-          <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-            <Wind className="h-4 w-4 text-sky-600 dark:text-sky-300" />
+        <div className="flex-1 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 sm:text-sm">
+            <Wind className="h-3.5 w-3.5 text-sky-600 dark:text-sky-300" />
             <span className="font-medium">PM2.5:</span>
             <span>{formatPollutant(data.pm25, 'μg/m³')}</span>
           </div>
-          <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-            <Wind className="h-4 w-4 text-sky-600 dark:text-sky-300" />
+          <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 sm:text-sm">
+            <Wind className="h-3.5 w-3.5 text-sky-600 dark:text-sky-300" />
             <span className="font-medium">PM10:</span>
             <span>{formatPollutant(data.pm10, 'μg/m³')}</span>
           </div>
-          <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-            <Wind className="h-4 w-4 text-sky-600 dark:text-sky-300" />
+          <div className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 sm:text-sm">
+            <Wind className="h-3.5 w-3.5 text-sky-600 dark:text-sky-300" />
             <span className="font-medium">Ozone:</span>
             <span>{formatPollutant(data.ozone, 'μg/m³')}</span>
           </div>
         </div>
       </div>
 
-      <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+      <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
         {data.level === 'good' && 'Air quality is satisfactory. Enjoy outdoor activities.'}
         {data.level === 'moderate' && 'Unusually sensitive people should consider limiting prolonged outdoor exertion.'}
         {data.level === 'unhealthy-sensitive' && 'Sensitive groups may experience health effects. Limit outdoor exertion.'}

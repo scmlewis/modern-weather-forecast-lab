@@ -705,30 +705,30 @@ export function WeatherDashboard() {
   useAutoRefresh(refreshWeather, autoRefreshInterval);
 
   return (
-    <main className={`relative min-h-screen overflow-hidden bg-gradient-to-br ${gradient} px-4 py-4 text-slate-900 transition-colors duration-700 dark:text-white sm:px-6 sm:py-5 lg:px-8`}>
+    <main className={`relative min-h-screen overflow-hidden bg-gradient-to-br ${gradient} px-3 py-3 text-slate-900 transition-colors duration-700 dark:text-white sm:px-5 sm:py-4 lg:px-6`}>
       <AnimatedWeatherBackground condition={weather?.current.condition.main} />
-      <div className="relative z-10 mx-auto flex max-w-7xl flex-col gap-4 sm:gap-5">
-        <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="relative z-10 mx-auto flex max-w-7xl flex-col gap-3 sm:gap-3.5">
+        <header className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="text-sm font-bold uppercase tracking-[0.24em] text-white/75 dark:text-sky-100/70">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-white/75 dark:text-sky-100/70">
               Open-Meteo Dashboard
             </p>
-            <h1 className="mt-2 text-3xl font-black tracking-normal text-white sm:text-5xl">
+            <h1 className="mt-1 text-2xl font-black tracking-normal text-white sm:text-3xl">
               {headline}
             </h1>
           </div>
-          <div className="relative flex items-center gap-3">
+          <div className="relative flex items-center gap-2.5">
             <InfoButton />
             <div className="relative" ref={settingsRef}>
               <button
                 aria-expanded={isSettingsOpen}
                 aria-haspopup="dialog"
-                className="control-glass flex h-10 w-10 items-center justify-center sm:h-12 sm:w-12"
+                className="control-glass flex h-10 w-10 items-center justify-center"
                 onClick={() => setIsSettingsOpen((current) => !current)}
                 title="Settings"
                 type="button"
               >
-                <Settings2 className="h-5 w-5" />
+                <Settings2 className="h-4 w-4" />
               </button>
               {isSettingsOpen && (
                 <div
@@ -834,7 +834,7 @@ export function WeatherDashboard() {
           </div>
         </header>
 
-        <section className="glass-card p-3 sm:p-5">
+        <section className="glass-card p-3 sm:p-4">
           <SearchBar
             loading={loading}
             locating={isLocating}
@@ -852,7 +852,7 @@ export function WeatherDashboard() {
             onSelect={handleFavoriteSelect}
             onRemove={handleFavoriteRemove}
           />
-          <div className="mt-3 sm:mt-4">
+          <div className="mt-2.5">
             <RecentSearches
               onClear={() => setStoredRecentSearches([])}
               onSelect={handleRecentSearchSelect}
@@ -874,8 +874,8 @@ export function WeatherDashboard() {
 
         {!loading && weather && (
           <>
-            <div className="grid gap-4 sm:gap-5 lg:grid-cols-[1.05fr_1.6fr]">
-              <div className="space-y-4">
+            <div className="grid gap-3 sm:gap-3.5 lg:grid-cols-[1fr_1.55fr] lg:items-start">
+              <div className="space-y-3">
                 <CurrentWeatherCard
                   weather={weather.current}
                   precipitationChance={weather.hourly[currentHourlyIndex]?.precipitationChance}
@@ -898,19 +898,19 @@ export function WeatherDashboard() {
                 />
               </Suspense>
             </div>
-            <section className="glass-card p-4 sm:p-6">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <section className="glass-card p-3.5 sm:p-4">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-600 dark:text-slate-300">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-600 dark:text-slate-300">
                     Extra Conditions
                   </p>
-                  <h2 className="mt-2 text-2xl font-black text-slate-950 dark:text-white">
+                  <h2 className="mt-1 text-lg font-black text-slate-950 dark:text-white sm:text-xl">
                     Metrics Snapshot
                   </h2>
                 </div>
                 <UpdatedLabel lastUpdated={lastUpdated} />
               </div>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
                 {extraMetrics.map((metric) => (
                   <MetricCard
                     icon={metric.icon}

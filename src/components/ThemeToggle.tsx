@@ -9,12 +9,12 @@ export function ThemeToggle({ isDark, onToggle }: ThemeToggleProps) {
   return (
     <button
       aria-label="Toggle dark mode"
-      className="control-glass flex h-12 w-12 items-center justify-center"
+      className="control-glass flex h-10 w-10 items-center justify-center"
       onClick={onToggle}
       title="Toggle dark mode"
       type="button"
     >
-      {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );
 }

@@ -13,21 +13,21 @@ export function FavoritesBar({ favorites, onSelect, onRemove }: FavoritesBarProp
   }
 
   return (
-    <div className="mt-3">
-      <div className="mb-2 flex items-center gap-2">
-        <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-600 dark:text-slate-300">
+    <div className="mt-2.5">
+      <div className="mb-1.5 flex items-center gap-1.5">
+        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-600 dark:text-slate-300">
           Favorites
         </p>
       </div>
-      <div className="scrollbar-hide flex gap-2 overflow-x-auto pb-2">
+      <div className="scrollbar-hide flex gap-1.5 overflow-x-auto pb-1">
         {favorites.map((favorite) => (
           <div
             key={favorite.id}
-            className="group flex flex-shrink-0 items-center gap-2 rounded-full border border-white/20 bg-white/30 px-3 py-1.5 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:hover:bg-white/15"
+            className="group flex flex-shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/30 px-2.5 py-1 transition hover:bg-white/50 dark:border-white/10 dark:bg-white/10 dark:hover:bg-white/15"
           >
             <button
-              className="text-sm font-semibold text-slate-800 dark:text-white"
+              className="text-xs font-semibold text-slate-800 dark:text-white"
               onClick={() => onSelect(favorite)}
               type="button"
             >

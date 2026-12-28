@@ -31,12 +31,12 @@ export function InfoButton() {
   return (
     <>
       <button
-        className="control-glass flex h-10 w-10 items-center justify-center sm:h-12 sm:w-12"
+        className="control-glass flex h-10 w-10 items-center justify-center"
         onClick={() => setIsOpen(true)}
         title="About this app"
         type="button"
       >
-        <Info className="h-5 w-5" />
+        <Info className="h-4 w-4" />
       </button>
 
       {isOpen && (
