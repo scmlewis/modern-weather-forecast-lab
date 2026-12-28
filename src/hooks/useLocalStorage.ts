@@ -8,13 +8,23 @@ export const useLocalStorage = <T,>(key: string, initialValue: T) => {
       return initialValue;
     }
 
-    const stored = window.localStorage.getItem(key);
-    return stored ? (JSON.parse(stored) as T) : initialValue;
+    try {
+      const stored = window.localStorage.getItem(key);
+      return stored ? (JSON.parse(stored) as T) : initialValue;
+    } catch {
+      return initialValue;
+    }
   });
 
   useEffect(() => {
-    if (isBrowser) {
+    if (!isBrowser) {
+      return;
+    }
+
+    try {
       window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Ignore storage quota or private-mode write errors
     }
   }, [key, value]);
 

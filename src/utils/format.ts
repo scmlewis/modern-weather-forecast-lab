@@ -19,7 +19,7 @@ export const formatSpeed = (value: number, unit: WindSpeedUnit = 'ms'): string =
 const CARDINAL_DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 
 export const formatWindDirection = (degrees: number): string => {
-  const index = Math.round(degrees / 45) % 8;
+  const index = ((Math.round(degrees / 45) % 8) + 8) % 8;
   return `${Math.round(degrees)}\u00b0 ${CARDINAL_DIRECTIONS[index]}`;
 };
 
@@ -32,6 +32,74 @@ export const getUvLevel = (value: number): { label: string } => {
   if (value <= 7) return { label: 'High' };
   if (value <= 10) return { label: 'Very High' };
   return { label: 'Extreme' };
+};
+
+// Cached Intl.DateTimeFormat instances to avoid expensive per-row instantiation
+const tzOffsetFormatters = new Map<string, Intl.DateTimeFormat>();
+const tzTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+const tzNameFormatters = new Map<string, Intl.DateTimeFormat>();
+
+const deviceTimeFormatter = new Intl.DateTimeFormat('en', {
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+const dayFormatter = new Intl.DateTimeFormat('en', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+});
+
+const getTzOffsetFormatter = (timeZone: string) => {
+  let formatter = tzOffsetFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+    tzOffsetFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+};
+
+const getTzTimeFormatter = (timeZone: string) => {
+  let formatter = tzTimeFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en', {
+      timeZone,
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    tzTimeFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+};
+
+export const getTimeZoneLabel = (timezone: string | undefined, timeMode: TimeMode): string => {
+  const resolvedTimeZone = timeMode === 'device' ? undefined : timezone;
+
+  if (!resolvedTimeZone && timeMode !== 'device') {
+    return '';
+  }
+
+  const key = resolvedTimeZone ?? '__device__';
+  let formatter = tzNameFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en', {
+      timeZone: resolvedTimeZone,
+      timeZoneName: 'short',
+    });
+    tzNameFormatters.set(key, formatter);
+  }
+
+  const formatted = formatter.format(new Date());
+  return formatted.split(' ').pop() ?? '';
 };
 
 const formatLocalIsoTime = (dateTime: string) => {
@@ -60,18 +128,7 @@ const parseIsoLocalDateTime = (dateTime: string) => {
 };
 
 const getTimeZoneOffset = (timeZone: string, date: Date) => {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
-
-  const parts = formatter.formatToParts(date);
+  const parts = getTzOffsetFormatter(timeZone).formatToParts(date);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   const utcTime = Date.UTC(
     Number(values.year),
@@ -93,29 +150,18 @@ const getUtcDateFromZoneTime = (dateTime: string, timeZone: string) => {
   return new Date(localMillis - offsetMinutes * 60000);
 };
 
-const formatDeviceTime = (date: Date, withMinutes: boolean) =>
-  new Intl.DateTimeFormat('en', {
-    hour: 'numeric',
-    minute: withMinutes ? '2-digit' : undefined,
-  }).format(date);
-
 const hasExplicitTimeZone = (dateTime: string) => /(?:Z|[+-]\d{2}:\d{2})$/i.test(dateTime);
-
-const formatTimeInTimeZone = (dateTime: string, timeZone: string) =>
-  new Intl.DateTimeFormat('en', {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(dateTime));
 
 const formatTimeWithMode = (dateTime: string, timeZone: string | undefined, mode: TimeMode) => {
   if (mode === 'device' && timeZone) {
-    const utcDate = getUtcDateFromZoneTime(dateTime, timeZone);
-    return formatDeviceTime(utcDate, true);
+    const utcDate = hasExplicitTimeZone(dateTime)
+      ? new Date(dateTime)
+      : getUtcDateFromZoneTime(dateTime, timeZone);
+    return deviceTimeFormatter.format(utcDate);
   }
 
   if (timeZone && hasExplicitTimeZone(dateTime)) {
-    return formatTimeInTimeZone(dateTime, timeZone);
+    return getTzTimeFormatter(timeZone).format(new Date(dateTime));
   }
 
   return formatLocalIsoTime(dateTime);
@@ -127,11 +173,7 @@ export const formatTime = (
 ) => formatTimeWithMode(dateTime, options?.timeZone, options?.mode ?? 'location');
 
 export const formatDay = (date: string) =>
-  new Intl.DateTimeFormat('en', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(`${date}T12:00:00`));
+  dayFormatter.format(new Date(`${date}T12:00:00`));
 
 export const formatHour = (
   dateTime: string,

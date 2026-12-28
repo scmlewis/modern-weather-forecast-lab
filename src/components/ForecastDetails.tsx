@@ -1,12 +1,15 @@
 import { CalendarDays, CloudRain, Clock3, Thermometer, Wind } from 'lucide-react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { DailyForecast, ForecastPoint } from '../types/weather';
 import {
   formatDay,
   formatHour,
+  formatSpeed,
+  getTimeZoneLabel,
   roundTemp,
   type TemperatureUnit,
   type TimeMode,
+  type WindSpeedUnit,
   titleCase,
 } from '../utils/format';
 
@@ -16,11 +19,12 @@ interface ForecastDetailsProps {
   timezone?: string;
   temperatureUnit?: TemperatureUnit;
   timeMode?: TimeMode;
+  windSpeedUnit?: WindSpeedUnit;
 }
 
 type ForecastMode = 'today' | 'week';
 
-const dayLabel = (date: string, index: number) => {
+const dayLabel = (formattedDay: string, index: number) => {
   if (index === 0) {
     return 'Today';
   }
@@ -29,30 +33,16 @@ const dayLabel = (date: string, index: number) => {
     return 'Tomorrow';
   }
 
-  return formatDay(date).split(',')[0];
+  return formattedDay.split(',')[0];
 };
 
-const getTimeZoneLabel = (timezone: string | undefined, timeMode: TimeMode) => {
-  const resolvedTimeZone = timeMode === 'device' ? undefined : timezone;
-
-  if (!resolvedTimeZone && timeMode !== 'device') {
-    return '';
-  }
-
-  const formatted = new Intl.DateTimeFormat('en', {
-    timeZone: resolvedTimeZone,
-    timeZoneName: 'short',
-  }).format(new Date());
-
-  return formatted.split(' ').pop() ?? '';
-};
-
-export function ForecastDetails({
+export const ForecastDetails = memo(function ForecastDetails({
   hourly,
   weekly,
   timezone,
   temperatureUnit = 'c',
   timeMode = 'location',
+  windSpeedUnit = 'ms',
 }: ForecastDetailsProps) {
   const [mode, setMode] = useState<ForecastMode>('today');
   const timeZoneLabel = getTimeZoneLabel(timezone, timeMode);
@@ -126,9 +116,9 @@ export function ForecastDetails({
               <div className="flex flex-wrap items-center gap-4 text-xs sm:contents">
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap sm:justify-center">
                   <Thermometer className="h-4 w-4 text-sky-600 dark:text-sky-300" />
-                    {roundTemp(point.temperature, temperatureUnit)}
+                  {roundTemp(point.temperature, temperatureUnit)}
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                      feels {roundTemp(point.feelsLike, temperatureUnit)}
+                    feels {roundTemp(point.feelsLike, temperatureUnit)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap sm:justify-center">
@@ -137,7 +127,7 @@ export function ForecastDetails({
                 </div>
                 <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap sm:justify-center">
                   <Wind className="h-4 w-4 text-sky-600 dark:text-sky-300" />
-                  {point.windSpeed.toFixed(1)} m/s
+                  {formatSpeed(point.windSpeed, windSpeedUnit)}
                 </div>
               </div>
             </article>
@@ -152,48 +142,52 @@ export function ForecastDetails({
             <span>Rain</span>
             <span>Wind</span>
           </div>
-          {weekly.map((day, index) => (
-            <article
-              className={`flex flex-col gap-4 rounded-2xl p-4 transition hover:-translate-y-0.5 sm:grid sm:grid-cols-[1fr_0.7fr_0.9fr_0.9fr_0.9fr] sm:items-center sm:text-center ${
-                index % 2 === 0
-                  ? 'bg-white/30 hover:bg-white/45 dark:bg-white/10 dark:hover:bg-white/15'
-                  : 'bg-white/40 hover:bg-white/50 dark:bg-white/15 dark:hover:bg-white/20'
-              }`}
-              key={day.date}
-            >
-              <div className="flex items-start justify-between gap-3 sm:block sm:text-center">
-                <div className="sm:flex sm:flex-col sm:items-center">
-                  <p className="text-sm font-black text-slate-950 dark:text-white">
-                    {dayLabel(day.date, index)}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                    {formatDay(day.date)}
-                  </p>
+          {weekly.map((day, index) => {
+            const formattedDay = formatDay(day.date);
+
+            return (
+              <article
+                className={`flex flex-col gap-4 rounded-2xl p-4 transition hover:-translate-y-0.5 sm:grid sm:grid-cols-[1fr_0.7fr_0.9fr_0.9fr_0.9fr] sm:items-center sm:text-center ${
+                  index % 2 === 0
+                    ? 'bg-white/30 hover:bg-white/45 dark:bg-white/10 dark:hover:bg-white/15'
+                    : 'bg-white/40 hover:bg-white/50 dark:bg-white/15 dark:hover:bg-white/20'
+                }`}
+                key={day.date}
+              >
+                <div className="flex items-start justify-between gap-3 sm:block sm:text-center">
+                  <div className="sm:flex sm:flex-col sm:items-center">
+                    <p className="text-sm font-black text-slate-950 dark:text-white">
+                      {dayLabel(formattedDay, index)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      {formattedDay}
+                    </p>
+                  </div>
+                  <div className="text-3xl sm:hidden" role="img" aria-label={day.condition.description}>
+                    {day.condition.icon}
+                  </div>
                 </div>
-                <div className="text-3xl sm:hidden" role="img" aria-label={day.condition.description}>
+                <div className="hidden text-3xl sm:block" role="img" aria-label={day.condition.description}>
                   {day.condition.icon}
                 </div>
-              </div>
-              <div className="hidden text-3xl sm:block" role="img" aria-label={day.condition.description}>
-                {day.condition.icon}
-              </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs sm:contents">
-                <p className="text-sm font-black text-slate-950 dark:text-white whitespace-nowrap sm:justify-center">
+                <div className="flex flex-wrap items-center gap-4 text-xs sm:contents">
+                  <p className="text-sm font-black text-slate-950 dark:text-white whitespace-nowrap sm:justify-center">
                     {roundTemp(day.min, temperatureUnit)} / {roundTemp(day.max, temperatureUnit)}
-                </p>
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap sm:justify-center">
-                  <CloudRain className="h-4 w-4 text-sky-600 dark:text-sky-300" />
-                  {day.precipitationSum.toFixed(1)} mm
+                  </p>
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap sm:justify-center">
+                    <CloudRain className="h-4 w-4 text-sky-600 dark:text-sky-300" />
+                    {day.precipitationSum.toFixed(1)} mm
+                  </div>
+                  <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap sm:justify-center">
+                    <Wind className="h-4 w-4 text-sky-600 dark:text-sky-300" />
+                    {formatSpeed(day.maxWindSpeed, windSpeedUnit)}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white whitespace-nowrap sm:justify-center">
-                  <Wind className="h-4 w-4 text-sky-600 dark:text-sky-300" />
-                  {day.maxWindSpeed.toFixed(1)} m/s
-                </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
   );
-}
+});

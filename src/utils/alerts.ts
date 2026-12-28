@@ -1,4 +1,10 @@
 import type { WeatherBundle } from '../types/weather';
+import {
+  convertTemp,
+  formatSpeed,
+  type TemperatureUnit,
+  type WindSpeedUnit,
+} from './format';
 
 export type AlertSeverity = 'medium' | 'high';
 
@@ -9,7 +15,17 @@ export interface Alert {
   message: string;
 }
 
-export const checkAlerts = (weather: WeatherBundle): Alert[] => {
+export interface AlertFormatOptions {
+  temperatureUnit?: TemperatureUnit;
+  windSpeedUnit?: WindSpeedUnit;
+}
+
+export const checkAlerts = (
+  weather: WeatherBundle,
+  options: AlertFormatOptions = {},
+): Alert[] => {
+  const { temperatureUnit = 'c', windSpeedUnit = 'ms' } = options;
+  const tempSuffix = temperatureUnit === 'f' ? '°F' : '°C';
   const alerts: Alert[] = [];
   const { current, daily } = weather;
 
@@ -19,27 +35,29 @@ export const checkAlerts = (weather: WeatherBundle): Alert[] => {
       id: 'wind-advisory',
       type: 'Wind Advisory',
       severity: 'high',
-      message: `Strong winds of ${current.windSpeed.toFixed(1)} m/s. Secure loose objects and avoid outdoor activities.`,
+      message: `Strong winds of ${formatSpeed(current.windSpeed, windSpeedUnit)}. Secure loose objects and avoid outdoor activities.`,
     });
   }
 
   // Extreme Heat
   if (current.temperature > 35) {
+    const temp = convertTemp(current.temperature, temperatureUnit).toFixed(1);
     alerts.push({
       id: 'extreme-heat',
       type: 'Extreme Heat',
       severity: 'high',
-      message: `Temperature of ${current.temperature.toFixed(1)}°C. Stay hydrated and limit sun exposure.`,
+      message: `Temperature of ${temp}${tempSuffix}. Stay hydrated and limit sun exposure.`,
     });
   }
 
   // Extreme Cold
   if (current.temperature < -10) {
+    const temp = convertTemp(current.temperature, temperatureUnit).toFixed(1);
     alerts.push({
       id: 'extreme-cold',
       type: 'Extreme Cold',
       severity: 'high',
-      message: `Temperature of ${current.temperature.toFixed(1)}°C. Bundle up and limit time outdoors.`,
+      message: `Temperature of ${temp}${tempSuffix}. Bundle up and limit time outdoors.`,
     });
   }
 

@@ -35,7 +35,6 @@ export interface ForecastPoint {
   time: string;
   temperature: number;
   feelsLike: number;
-  humidity: number;
   windSpeed: number;
   condition: WeatherCondition;
   precipitationChance: number;
@@ -48,8 +47,6 @@ export interface DailyForecast {
   condition: WeatherCondition;
   precipitationSum: number;
   maxWindSpeed: number;
-  sunrise: string;
-  sunset: string;
 }
 
 export interface WeatherBundle {
@@ -109,20 +106,23 @@ export interface OpenMeteoForecastResponse {
     wind_speed_10m: number;
     wind_direction_10m: number;
     uv_index: number;
+    surface_pressure?: number;
+    cloud_cover?: number;
+    wind_gusts_10m?: number;
+    precipitation?: number;
   };
   hourly: {
     time: string[];
     temperature_2m: number[];
-    relative_humidity_2m: number[];
     apparent_temperature: number[];
     weather_code: number[];
     wind_speed_10m: number[];
     precipitation_probability: number[];
-    surface_pressure: number[];
-    visibility: number[];
-    cloud_cover: number[];
-    wind_gusts_10m: number[];
-    precipitation: number[];
+    surface_pressure?: number[];
+    visibility?: number[];
+    cloud_cover?: number[];
+    wind_gusts_10m?: number[];
+    precipitation?: number[];
   };
   daily: {
     time: string[];

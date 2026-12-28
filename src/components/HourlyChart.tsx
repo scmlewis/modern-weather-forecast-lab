@@ -7,7 +7,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import type { ForecastPoint } from '../types/weather';
 import { convertTemp, formatHour, type TemperatureUnit, type TimeMode } from '../utils/format';
 
@@ -18,7 +18,7 @@ interface HourlyChartProps {
   timezone?: string;
 }
 
-export function HourlyChart({
+export const HourlyChart = memo(function HourlyChart({
   hourly,
   temperatureUnit = 'c',
   timeMode = 'location',
@@ -96,4 +96,4 @@ export function HourlyChart({
       </div>
     </section>
   );
-}
+});

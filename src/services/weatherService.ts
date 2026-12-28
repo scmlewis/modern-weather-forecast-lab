@@ -11,6 +11,7 @@ import type {
   WeatherBundle,
   WeatherCondition,
 } from '../types/weather';
+import { createCache } from '../utils/cache';
 
 const forecastApi = axios.create({
   baseURL: 'https://api.open-meteo.com/v1',
@@ -22,66 +23,22 @@ const geocodingApi = axios.create({
   timeout: 12000,
 });
 
-const CACHE_PREFIX = 'weather-cache-v2';
 const WEATHER_TTL_MS = 30 * 60 * 1000;
 const GEOCODE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MIN_SEARCH_LENGTH = 2;
 
-type CacheEntry<T> = {
-  value: T;
-  expiresAt: number;
-};
+const cache = createCache('weather-cache-v2');
 
-const memoryCache = new Map<string, CacheEntry<unknown>>();
+export interface WeatherRequestOptions {
+  signal?: AbortSignal;
+  bypassCache?: boolean;
+}
 
-const getCacheKey = (key: string) => `${CACHE_PREFIX}:${key}`;
-
-const readCache = <T,>(key: string): T | null => {
-  const now = Date.now();
-  const memoryEntry = memoryCache.get(key);
-
-  if (memoryEntry) {
-    if (memoryEntry.expiresAt > now) {
-      return memoryEntry.value as T;
-    }
-
-    memoryCache.delete(key);
-  }
-
-  if (typeof window === 'undefined') {
-    return null;
-  }
-
-  const stored = window.localStorage.getItem(getCacheKey(key));
-  if (!stored) {
-    return null;
-  }
-
-  try {
-    const entry = JSON.parse(stored) as CacheEntry<T>;
-    if (entry.expiresAt > now) {
-      memoryCache.set(key, entry);
-      return entry.value;
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-};
-
-const writeCache = <T,>(key: string, value: T, ttlMs: number) => {
-  const entry: CacheEntry<T> = {
-    value,
-    expiresAt: Date.now() + ttlMs,
-  };
-
-  memoryCache.set(key, entry);
-
-  if (typeof window !== 'undefined') {
-    window.localStorage.setItem(getCacheKey(key), JSON.stringify(entry));
-  }
-};
+export interface LocationLabelOverride {
+  name: string;
+  country?: string;
+  timezone?: string;
+}
 
 const normalizeQuery = (query: string) => query.trim().toLowerCase();
 
@@ -114,7 +71,7 @@ const weatherCodeMap: Record<number, WeatherCondition> = {
   99: { code: 99, main: 'Thunderstorm', description: 'thunderstorm with heavy hail', icon: '⛈️' },
 };
 
-export const getWeatherCondition = (code: number): WeatherCondition =>
+const getWeatherCondition = (code: number): WeatherCondition =>
   weatherCodeMap[code] ?? {
     code,
     main: 'Unknown',
@@ -136,19 +93,18 @@ const forecastParams = ({ lat, lon }: Coordinates) => ({
     'wind_speed_10m',
     'wind_direction_10m',
     'uv_index',
+    'surface_pressure',
+    'cloud_cover',
+    'wind_gusts_10m',
+    'precipitation',
   ].join(','),
   hourly: [
     'temperature_2m',
-    'relative_humidity_2m',
     'apparent_temperature',
     'weather_code',
     'wind_speed_10m',
     'precipitation_probability',
-    'surface_pressure',
     'visibility',
-    'cloud_cover',
-    'wind_gusts_10m',
-    'precipitation',
   ].join(','),
   daily: [
     'weather_code',
@@ -161,61 +117,63 @@ const forecastParams = ({ lat, lon }: Coordinates) => ({
   ].join(','),
 });
 
-const normalizeLocationLabel = (location?: OpenMeteoLocation) => ({
+const normalizeLocationLabel = (location?: Partial<OpenMeteoLocation> & LocationLabelOverride) => ({
   name: location?.name ?? 'Current Location',
   country: location?.country_code ?? location?.country ?? 'Local',
   timezone: location?.timezone,
 });
 
+const resolveNearestIndex = (times: string[], target: string) => {
+  if (times.length === 0) {
+    return 0;
+  }
+
+  const exactIndex = times.indexOf(target);
+  if (exactIndex >= 0) {
+    return exactIndex;
+  }
+
+  const targetMillis = Date.parse(target);
+  if (Number.isNaN(targetMillis)) {
+    return 0;
+  }
+
+  let closestIndex = 0;
+  let closestDiff = Number.POSITIVE_INFINITY;
+
+  for (let index = 0; index < times.length; index += 1) {
+    const timeMillis = Date.parse(times[index]);
+    if (Number.isNaN(timeMillis)) {
+      continue;
+    }
+
+    const diff = Math.abs(timeMillis - targetMillis);
+    if (diff < closestDiff) {
+      closestDiff = diff;
+      closestIndex = index;
+    } else if (timeMillis > targetMillis) {
+      break;
+    }
+  }
+
+  return closestIndex;
+};
+
 const normalizeForecast = (
   data: OpenMeteoForecastResponse,
-  location?: OpenMeteoLocation,
+  location?: Partial<OpenMeteoLocation> & LocationLabelOverride,
 ): WeatherBundle => {
   const label = normalizeLocationLabel(location);
-  const resolveNearestIndex = (times: string[], target: string) => {
-    if (times.length === 0) {
-      return 0;
-    }
-
-    const exactIndex = times.indexOf(target);
-    if (exactIndex >= 0) {
-      return exactIndex;
-    }
-
-    const targetMillis = Date.parse(target);
-    if (Number.isNaN(targetMillis)) {
-      return 0;
-    }
-
-    let closestIndex = 0;
-    let closestDiff = Number.POSITIVE_INFINITY;
-
-    times.forEach((time, index) => {
-      const timeMillis = Date.parse(time);
-      if (Number.isNaN(timeMillis)) {
-        return;
-      }
-
-      const diff = Math.abs(timeMillis - targetMillis);
-      if (diff < closestDiff) {
-        closestDiff = diff;
-        closestIndex = index;
-      }
-    });
-
-    return closestIndex;
-  };
-
   const resolvedIndex = resolveNearestIndex(data.hourly.time, data.current.time);
   const fallbackIndex = data.hourly.time.length > 0 ? 0 : resolvedIndex;
   const resolveHourlyValue = <T,>(values: T[] | undefined | null) =>
     values?.[resolvedIndex] ?? values?.[fallbackIndex] ?? null;
   const visibilityMeters = resolveHourlyValue(data.hourly.visibility);
+
   const hourly: ForecastPoint[] = data.hourly.time.map((time, index) => ({
     time,
     temperature: data.hourly.temperature_2m[index],
     feelsLike: data.hourly.apparent_temperature[index],
-    humidity: data.hourly.relative_humidity_2m[index],
     windSpeed: data.hourly.wind_speed_10m[index],
     condition: getWeatherCondition(data.hourly.weather_code[index]),
     precipitationChance: data.hourly.precipitation_probability[index] ?? 0,
@@ -228,8 +186,6 @@ const normalizeForecast = (
     condition: getWeatherCondition(data.daily.weather_code[index]),
     precipitationSum: data.daily.precipitation_sum[index] ?? 0,
     maxWindSpeed: data.daily.wind_speed_10m_max[index] ?? 0,
-    sunrise: data.daily.sunrise[index],
-    sunset: data.daily.sunset[index],
   }));
 
   const current: CurrentWeather = {
@@ -243,12 +199,12 @@ const normalizeForecast = (
     feelsLike: data.current.apparent_temperature,
     humidity: data.current.relative_humidity_2m,
     windSpeed: data.current.wind_speed_10m,
-    windGust: resolveHourlyValue(data.hourly.wind_gusts_10m),
+    windGust: data.current.wind_gusts_10m ?? resolveHourlyValue(data.hourly.wind_gusts_10m),
     windDirection: data.current.wind_direction_10m,
-    pressure: resolveHourlyValue(data.hourly.surface_pressure),
+    pressure: data.current.surface_pressure ?? resolveHourlyValue(data.hourly.surface_pressure),
     visibilityKm: visibilityMeters == null ? null : Math.max(0, visibilityMeters / 1000),
-    cloudCover: resolveHourlyValue(data.hourly.cloud_cover),
-    precipitationRate: resolveHourlyValue(data.hourly.precipitation),
+    cloudCover: data.current.cloud_cover ?? resolveHourlyValue(data.hourly.cloud_cover),
+    precipitationRate: data.current.precipitation ?? resolveHourlyValue(data.hourly.precipitation),
     uvIndex: data.current.uv_index ?? null,
     condition: getWeatherCondition(data.current.weather_code),
     sunrise: data.daily.sunrise[0],
@@ -259,11 +215,44 @@ const normalizeForecast = (
   return { current, hourly, daily, currentHourlyIndex: resolvedIndex };
 };
 
-const getForecastByLocation = async (location: OpenMeteoLocation): Promise<WeatherBundle> => {
+const applyLocationOverride = (
+  bundle: WeatherBundle,
+  location?: Partial<OpenMeteoLocation> & LocationLabelOverride,
+): WeatherBundle => {
+  if (!location) {
+    return bundle;
+  }
+
+  const label = normalizeLocationLabel(location);
+  if (
+    bundle.current.name === label.name &&
+    bundle.current.country === label.country &&
+    (!label.timezone || bundle.current.timezone === label.timezone)
+  ) {
+    return bundle;
+  }
+
+  return {
+    ...bundle,
+    current: {
+      ...bundle.current,
+      name: label.name,
+      country: label.country,
+      timezone: label.timezone ?? bundle.current.timezone,
+    },
+  };
+};
+
+const getForecastByLocation = async (
+  location: OpenMeteoLocation,
+  options?: WeatherRequestOptions,
+): Promise<WeatherBundle> => {
   const cacheKey = `weather:${location.latitude.toFixed(3)}:${location.longitude.toFixed(3)}`;
-  const cached = readCache<WeatherBundle>(cacheKey);
-  if (cached) {
-    return cached;
+  if (!options?.bypassCache) {
+    const cached = cache.read<WeatherBundle>(cacheKey);
+    if (cached) {
+      return applyLocationOverride(cached, location);
+    }
   }
 
   const response = await forecastApi.get<OpenMeteoForecastResponse>('/forecast', {
@@ -271,14 +260,19 @@ const getForecastByLocation = async (location: OpenMeteoLocation): Promise<Weath
       lat: location.latitude,
       lon: location.longitude,
     }),
+    signal: options?.signal,
   });
 
   const normalized = normalizeForecast(response.data, location);
-  writeCache(cacheKey, normalized, WEATHER_TTL_MS);
+  cache.write(cacheKey, normalized, WEATHER_TTL_MS);
   return normalized;
 };
 
-export const searchLocations = async (query: string, count = 6): Promise<LocationSuggestion[]> => {
+export const searchLocations = async (
+  query: string,
+  count = 6,
+  options?: { signal?: AbortSignal },
+): Promise<LocationSuggestion[]> => {
   const normalizedQuery = normalizeQuery(query);
 
   if (normalizedQuery.length < MIN_SEARCH_LENGTH) {
@@ -286,7 +280,7 @@ export const searchLocations = async (query: string, count = 6): Promise<Locatio
   }
 
   const cacheKey = `geocode:${normalizedQuery}:${count}:en`;
-  const cached = readCache<LocationSuggestion[]>(cacheKey);
+  const cached = cache.read<LocationSuggestion[]>(cacheKey);
   if (cached) {
     return cached;
   }
@@ -298,6 +292,7 @@ export const searchLocations = async (query: string, count = 6): Promise<Locatio
       language: 'en',
       format: 'json',
     },
+    signal: options?.signal,
   });
 
   const suggestions = (response.data.results ?? []).map((location) => ({
@@ -312,11 +307,14 @@ export const searchLocations = async (query: string, count = 6): Promise<Locatio
     label: formatLocationLabel(location),
   }));
 
-  writeCache(cacheKey, suggestions, GEOCODE_TTL_MS);
+  cache.write(cacheKey, suggestions, GEOCODE_TTL_MS);
   return suggestions;
 };
 
-export const getWeatherByLocation = async (suggestion: LocationSuggestion): Promise<WeatherBundle> => {
+export const getWeatherByLocation = async (
+  suggestion: LocationSuggestion,
+  options?: WeatherRequestOptions,
+): Promise<WeatherBundle> => {
   const location: OpenMeteoLocation = {
     id: suggestion.id,
     name: suggestion.name,
@@ -328,21 +326,27 @@ export const getWeatherByLocation = async (suggestion: LocationSuggestion): Prom
     admin1: suggestion.admin1,
   };
 
-  return getForecastByLocation(location);
+  return getForecastByLocation(location, options);
 };
 
-export const getWeatherByCoords = async ({ lat, lon }: Coordinates): Promise<WeatherBundle> => {
+export const getWeatherByCoords = async (
+  { lat, lon }: Coordinates,
+  options?: WeatherRequestOptions & { location?: LocationLabelOverride },
+): Promise<WeatherBundle> => {
   const cacheKey = `weather:${lat.toFixed(3)}:${lon.toFixed(3)}`;
-  const cached = readCache<WeatherBundle>(cacheKey);
-  if (cached) {
-    return cached;
+  if (!options?.bypassCache) {
+    const cached = cache.read<WeatherBundle>(cacheKey);
+    if (cached) {
+      return applyLocationOverride(cached, options?.location);
+    }
   }
 
   const response = await forecastApi.get<OpenMeteoForecastResponse>('/forecast', {
     params: forecastParams({ lat, lon }),
+    signal: options?.signal,
   });
 
-  const normalized = normalizeForecast(response.data);
-  writeCache(cacheKey, normalized, WEATHER_TTL_MS);
+  const normalized = normalizeForecast(response.data, options?.location);
+  cache.write(cacheKey, normalized, WEATHER_TTL_MS);
   return normalized;
 };

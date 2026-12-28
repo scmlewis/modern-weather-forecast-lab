@@ -16,6 +16,7 @@ export const useLocationAutocomplete = (query: string) => {
     const normalizedQuery = query.trim();
 
     if (normalizedQuery.length < MIN_QUERY_LENGTH) {
+      abortRef.current?.abort();
       setSuggestions([]);
       setIsLoading(false);
       setError(null);
@@ -32,7 +33,9 @@ export const useLocationAutocomplete = (query: string) => {
       abortRef.current = controller;
 
       try {
-        const results = await searchLocations(normalizedQuery, 6);
+        const results = await searchLocations(normalizedQuery, 6, {
+          signal: controller.signal,
+        });
         if (isActive && !controller.signal.aborted) {
           setSuggestions(results);
         }
@@ -51,14 +54,9 @@ export const useLocationAutocomplete = (query: string) => {
     return () => {
       isActive = false;
       window.clearTimeout(timer);
-    };
-  }, [query]);
-
-  useEffect(() => {
-    return () => {
       abortRef.current?.abort();
     };
-  }, []);
+  }, [query]);
 
   return { suggestions, isLoading, error };
 };

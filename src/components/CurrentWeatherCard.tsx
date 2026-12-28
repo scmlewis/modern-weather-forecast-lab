@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { CloudRain, Droplets, Eye, MapPin, Star, Sunrise, Sunset, Wind } from 'lucide-react';
 import type { CurrentWeather } from '../types/weather';
 import {
@@ -20,7 +21,7 @@ interface CurrentWeatherCardProps {
   onToggleFavorite?: () => void;
 }
 
-export function CurrentWeatherCard({
+export const CurrentWeatherCard = memo(function CurrentWeatherCard({
   weather,
   precipitationChance,
   temperatureUnit = 'c',
@@ -158,4 +159,4 @@ export function CurrentWeatherCard({
       </div>
     </section>
   );
-}
+});

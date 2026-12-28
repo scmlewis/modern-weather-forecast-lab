@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 interface AnimatedWeatherBackgroundProps {
   condition?: string;
@@ -21,14 +21,16 @@ const PARTICLE_COUNT = 22;
 const getReducedMotionQuery = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)');
 
-export function AnimatedWeatherBackground({ condition }: AnimatedWeatherBackgroundProps) {
+export const AnimatedWeatherBackground = memo(function AnimatedWeatherBackground({
+  condition,
+}: AnimatedWeatherBackgroundProps) {
   const normalized = condition?.toLowerCase() ?? 'clear';
   const isRain = normalized.includes('rain') || normalized.includes('drizzle');
   const isSnow = normalized.includes('snow');
   const isStorm = normalized.includes('thunder');
-  const isCloudy = normalized.includes('cloud') || normalized.includes('mist') || normalized.includes('fog');
-  const isFog = normalized.includes('mist') || normalized.includes('fog') || normalized.includes('haze');
-  const isClear = !isRain && !isSnow && !isStorm && !isCloudy;
+  const isFog = normalized.includes('fog');
+  const isCloudy = normalized.includes('cloud') || isFog;
+  const isClear = normalized.includes('clear');
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef(0);
@@ -47,17 +49,28 @@ export function AnimatedWeatherBackground({ condition }: AnimatedWeatherBackgrou
       return;
     }
 
+    const kind: ParticleKind | null = isRain ? 'rain' : isSnow ? 'snow' : null;
+    if (!kind || reduceMotion) {
+      // Keep the canvas element mounted for layout/accessibility, but release its GPU backing buffer
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
+
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       return;
     }
 
-    const kind: ParticleKind | null = isRain ? 'rain' : isSnow ? 'snow' : null;
+    let width = canvas.clientWidth;
+    let height = canvas.clientHeight;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(canvas.clientWidth * dpr);
-      canvas.height = Math.round(canvas.clientHeight * dpr);
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
@@ -65,8 +78,8 @@ export function AnimatedWeatherBackground({ condition }: AnimatedWeatherBackgrou
     const createParticle = (): Particle => {
       if (kind === 'rain') {
         return {
-          x: Math.random() * canvas.clientWidth,
-          y: -Math.random() * canvas.clientHeight,
+          x: Math.random() * width,
+          y: -Math.random() * height,
           speed: 700 + Math.random() * 350,
           len: 14 + Math.random() * 10,
           size: 1,
@@ -76,8 +89,8 @@ export function AnimatedWeatherBackground({ condition }: AnimatedWeatherBackgrou
       }
 
       return {
-        x: Math.random() * canvas.clientWidth,
-        y: -Math.random() * canvas.clientHeight,
+        x: Math.random() * width,
+        y: -Math.random() * height,
         speed: 60 + Math.random() * 80,
         len: 0,
         size: 2 + Math.random() * 2.5,
@@ -87,12 +100,10 @@ export function AnimatedWeatherBackground({ condition }: AnimatedWeatherBackgrou
     };
 
     const particles: Particle[] = [];
-    if (kind) {
-      for (let index = 0; index < PARTICLE_COUNT; index += 1) {
-        const particle = createParticle();
-        particle.y = Math.random() * canvas.clientHeight;
-        particles.push(particle);
-      }
+    for (let index = 0; index < PARTICLE_COUNT; index += 1) {
+      const particle = createParticle();
+      particle.y = Math.random() * height;
+      particles.push(particle);
     }
 
     let lastTime = performance.now();
@@ -100,49 +111,74 @@ export function AnimatedWeatherBackground({ condition }: AnimatedWeatherBackgrou
     const draw = (now: number) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
-      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      ctx.clearRect(0, 0, width, height);
 
-      for (const particle of particles) {
-        if (kind === 'rain') {
+      if (kind === 'rain') {
+        ctx.strokeStyle = 'rgba(165, 216, 255, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (const particle of particles) {
           particle.y += particle.speed * dt;
           particle.x += particle.speed * 0.21 * dt;
-          if (particle.y - particle.len > canvas.clientHeight) {
+          if (particle.y - particle.len > height) {
             particle.y = -particle.len;
-            particle.x = Math.random() * canvas.clientWidth;
+            particle.x = Math.random() * width;
           }
-          ctx.strokeStyle = 'rgba(165, 216, 255, 0.5)';
-          ctx.lineWidth = particle.size;
-          ctx.beginPath();
           ctx.moveTo(particle.x, particle.y);
           ctx.lineTo(particle.x - particle.len * 0.21, particle.y - particle.len);
-          ctx.stroke();
-        } else if (kind === 'snow') {
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.beginPath();
+        for (const particle of particles) {
           particle.y += particle.speed * dt;
           particle.swayPhase += dt * 1.6;
           particle.x += Math.sin(particle.swayPhase) * particle.sway * dt;
-          if (particle.y > canvas.clientHeight + particle.size) {
+          if (particle.y > height + particle.size) {
             particle.y = -particle.size;
-            particle.x = Math.random() * canvas.clientWidth;
+            particle.x = Math.random() * width;
           }
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-          ctx.beginPath();
+          ctx.moveTo(particle.x + particle.size, particle.y);
           ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-          ctx.fill();
         }
+        ctx.fill();
       }
 
       frameRef.current = requestAnimationFrame(draw);
     };
 
-    if (kind && !reduceMotion) {
-      frameRef.current = requestAnimationFrame(draw);
-    }
+    const start = () => {
+      if (document.visibilityState === 'visible' && frameRef.current === 0) {
+        lastTime = performance.now();
+        frameRef.current = requestAnimationFrame(draw);
+      }
+    };
+
+    const stop = () => {
+      if (frameRef.current !== 0) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = 0;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        start();
+      } else {
+        stop();
+      }
+    };
+
+    start();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
 
     return () => {
-      cancelAnimationFrame(frameRef.current);
+      stop();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       observer.disconnect();
     };
   }, [isRain, isSnow, reduceMotion]);
@@ -182,4 +218,4 @@ export function AnimatedWeatherBackground({ condition }: AnimatedWeatherBackgrou
       <canvas aria-hidden className="absolute inset-0 h-full w-full" ref={canvasRef} />
     </div>
   );
-}
+});

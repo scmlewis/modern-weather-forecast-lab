@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { FormEvent, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { LocateFixed, Search } from 'lucide-react';
 import type { LocationSuggestion } from '../types/weather';
 
@@ -29,6 +29,7 @@ export function SearchBar({
 }: SearchBarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const blurTimeoutRef = useRef<number | null>(null);
   const listId = useId();
   const trimmedQuery = query.trim();
   const shouldShowSuggestions = trimmedQuery.length >= 2;
@@ -115,13 +116,26 @@ export function SearchBar({
     setActiveIndex(0);
   }, [hasSuggestions]);
 
+  useEffect(() => {
+    return () => {
+      if (blurTimeoutRef.current !== null) {
+        window.clearTimeout(blurTimeoutRef.current);
+      }
+    };
+  }, []);
+
   return (
     <form className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3" onSubmit={handleSubmit}>
       <label className="relative flex-1">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500 dark:text-slate-300" />
         <input
           className="control-glass h-12 w-full px-12 py-4 text-sm font-medium placeholder:text-slate-500 dark:placeholder:text-slate-300 sm:h-14"
-          onBlur={() => window.setTimeout(() => setIsOpen(false), 120)}
+          onBlur={() => {
+            if (blurTimeoutRef.current !== null) {
+              window.clearTimeout(blurTimeoutRef.current);
+            }
+            blurTimeoutRef.current = window.setTimeout(() => setIsOpen(false), 120);
+          }}
           onChange={(event) => handleChange(event.target.value)}
           onFocus={() => {
             if (trimmedQuery.length >= 2) {

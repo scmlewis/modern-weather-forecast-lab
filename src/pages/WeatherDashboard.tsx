@@ -18,7 +18,12 @@ import { useLocationAutocomplete } from '../hooks/useLocationAutocomplete';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { getAirQuality } from '../services/airQualityService';
-import { getWeatherByCoords, getWeatherByLocation, searchLocations } from '../services/weatherService';
+import {
+  getWeatherByCoords,
+  getWeatherByLocation,
+  searchLocations,
+  type LocationLabelOverride,
+} from '../services/weatherService';
 import type { AirQualityData } from '../types/airQuality';
 import type { FavoriteEntry, LocationSuggestion, RecentSearchEntry, WeatherBundle } from '../types/weather';
 import { getWeatherGradient } from '../utils/weatherTheme';
@@ -50,6 +55,30 @@ const formatTimeSince = (date: Date): string => {
   return `${minutes}m ago`;
 };
 
+const UpdatedLabel = ({ lastUpdated }: { lastUpdated: Date | null }) => {
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!lastUpdated) {
+      return;
+    }
+
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setTick((n) => n + 1);
+      }
+    }, 60_000);
+
+    return () => window.clearInterval(id);
+  }, [lastUpdated]);
+
+  return (
+    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      {lastUpdated ? `Updated ${formatTimeSince(lastUpdated)}` : 'Now'}
+    </span>
+  );
+};
+
 const ForecastDetails = lazy(() =>
   import('../components/ForecastDetails').then((module) => ({
     default: module.ForecastDetails,
@@ -77,7 +106,7 @@ const getWeatherHeadline = (condition?: string) => {
     return 'Snowfall ahead, layer up.';
   }
 
-  if (normalized.includes('mist') || normalized.includes('fog') || normalized.includes('haze')) {
+  if (normalized.includes('fog')) {
     return 'Low visibility, take it slow.';
   }
 
@@ -239,6 +268,8 @@ export function WeatherDashboard() {
   } = useLocationAutocomplete(searchQuery);
   const weatherCondition = weather?.current.condition.main;
   const settingsRef = useRef<HTMLDivElement>(null);
+  const weatherAbortRef = useRef<AbortController | null>(null);
+  const aqiAbortRef = useRef<AbortController | null>(null);
   const { normalized: recentSearches, hadLegacy } = useMemo(
     () => normalizeRecentSearches(storedRecentSearches as Array<RecentSearchEntry | string>),
     [storedRecentSearches],
@@ -268,79 +299,110 @@ export function WeatherDashboard() {
 
   const saveRecentSearch = useCallback(
     (entry: RecentSearchEntry) => {
-      setStoredRecentSearches(() => {
+      setStoredRecentSearches((prev) => {
+        const current = normalizeRecentSearches(prev as Array<RecentSearchEntry | string>).normalized;
         const trimmedLabel = entry.label.trim();
         const sanitizedEntry = { ...entry, label: trimmedLabel };
         const normalizedLabel = trimmedLabel.toLowerCase();
         const next = [
           sanitizedEntry,
-          ...recentSearches.filter(
-            (item) => {
-              const itemLabel = item.label.trim().toLowerCase();
-              const entryKey = sanitizedEntry.dedupeKey || sanitizedEntry.id || normalizedLabel;
-              const itemKey = item.dedupeKey || item.id || itemLabel;
+          ...current.filter((item) => {
+            const itemLabel = item.label.trim().toLowerCase();
+            const entryKey = sanitizedEntry.dedupeKey || sanitizedEntry.id || normalizedLabel;
+            const itemKey = item.dedupeKey || item.id || itemLabel;
 
-              return itemKey !== entryKey && itemLabel !== normalizedLabel;
-            },
-          ),
+            return itemKey !== entryKey && itemLabel !== normalizedLabel;
+          }),
         ];
 
         return next.slice(0, MAX_RECENT_SEARCHES);
       });
     },
-    [recentSearches, setStoredRecentSearches],
+    [setStoredRecentSearches],
   );
 
-  const loadAirQuality = useCallback(async (coords: { lat: number; lon: number }, options?: { silent?: boolean }) => {
-    if (!options?.silent) {
-      setAirQuality(null);
-      setAirQualityLoading(true);
-    }
-    try {
-      const data = await getAirQuality(coords);
-      setAirQuality(data);
-    } catch {
-      // Air quality is non-critical, fail silently
+  const loadAirQuality = useCallback(
+    async (
+      coords: { lat: number; lon: number },
+      options?: { silent?: boolean; bypassCache?: boolean },
+    ) => {
+      aqiAbortRef.current?.abort();
+      const controller = new AbortController();
+      aqiAbortRef.current = controller;
+
       if (!options?.silent) {
         setAirQuality(null);
+        setAirQualityLoading(true);
       }
-    } finally {
-      if (!options?.silent) {
-        setAirQualityLoading(false);
+      try {
+        const data = await getAirQuality(coords, {
+          signal: controller.signal,
+          bypassCache: options?.bypassCache,
+        });
+        if (!controller.signal.aborted) {
+          setAirQuality(data);
+        }
+      } catch {
+        // Air quality is non-critical, fail silently
+        if (!controller.signal.aborted && !options?.silent) {
+          setAirQuality(null);
+        }
+      } finally {
+        if (!controller.signal.aborted && !options?.silent) {
+          setAirQualityLoading(false);
+        }
       }
-    }
-  }, []);
+    },
+    [],
+  );
 
-  const loadCoordsWeather = useCallback(async (
-    coords: { lat: number; lon: number },
-    label: string,
-    options?: { silent?: boolean },
-  ) => {
-    if (!options?.silent) {
-      setLoading(true);
-      setError(null);
-      clearGeoError();
-      setSearchQuery(label);
-    }
+  const loadCoordsWeather = useCallback(
+    async (
+      coords: { lat: number; lon: number },
+      label: string,
+      options?: { silent?: boolean; bypassCache?: boolean; location?: LocationLabelOverride },
+    ) => {
+      weatherAbortRef.current?.abort();
+      const controller = new AbortController();
+      weatherAbortRef.current = controller;
 
-    try {
-      const data = await getWeatherByCoords(coords);
-      setWeather(data);
-      setLastUpdated(new Date());
       if (!options?.silent) {
-        saveRecentSearch(createCoordsEntry(coords, label));
+        setLoading(true);
+        setError(null);
+        clearGeoError();
+        setSearchQuery(label);
       }
-      void loadAirQuality(coords, { silent: options?.silent });
-    } catch (caughtError) {
-      if (!options?.silent) {
-        setError(getErrorMessage(caughtError));
+
+      try {
+        const data = await getWeatherByCoords(coords, {
+          signal: controller.signal,
+          bypassCache: options?.bypassCache,
+          location: options?.location,
+        });
+        if (controller.signal.aborted) {
+          return;
+        }
+        setWeather(data);
+        setLastUpdated(new Date());
+        if (!options?.silent) {
+          saveRecentSearch(createCoordsEntry(coords, label));
+        }
+        void loadAirQuality(coords, {
+          silent: options?.silent,
+          bypassCache: options?.bypassCache,
+        });
+      } catch (caughtError) {
+        if (!controller.signal.aborted && !options?.silent) {
+          setError(getErrorMessage(caughtError));
+        }
+      } finally {
+        if (!controller.signal.aborted && !options?.silent) {
+          setLoading(false);
+        }
       }
-    } finally {
-      if (!options?.silent) {
-        setLoading(false);
-      }
-    }
-  }, [clearGeoError, saveRecentSearch, loadAirQuality]);
+    },
+    [clearGeoError, saveRecentSearch, loadAirQuality],
+  );
 
   const isFavorite = useMemo(() => {
     if (!weather) return false;
@@ -379,7 +441,9 @@ export function WeatherDashboard() {
 
   const handleFavoriteSelect = useCallback(
     (entry: FavoriteEntry) => {
-      void loadCoordsWeather(entry.coordinates, entry.label);
+      void loadCoordsWeather(entry.coordinates, entry.label, {
+        location: { name: entry.name, country: entry.country },
+      });
     },
     [loadCoordsWeather]
   );
@@ -392,13 +456,20 @@ export function WeatherDashboard() {
   );
 
   const loadCityWeather = useCallback(async (city: string) => {
+    weatherAbortRef.current?.abort();
+    const controller = new AbortController();
+    weatherAbortRef.current = controller;
+
     setLoading(true);
     setError(null);
     clearGeoError();
     setSearchQuery(city);
 
     try {
-      const [suggestion] = await searchLocations(city, 1);
+      const [suggestion] = await searchLocations(city, 1, { signal: controller.signal });
+      if (controller.signal.aborted) {
+        return;
+      }
 
       if (!suggestion) {
         setError(`No weather location found for "${city}". Try a nearby city or a more specific search.`);
@@ -406,7 +477,10 @@ export function WeatherDashboard() {
         return;
       }
 
-      const data = await getWeatherByLocation(suggestion);
+      const data = await getWeatherByLocation(suggestion, { signal: controller.signal });
+      if (controller.signal.aborted) {
+        return;
+      }
       setWeather(data);
       setLastUpdated(new Date());
       const entry = createLocationEntry(suggestion);
@@ -414,20 +488,31 @@ export function WeatherDashboard() {
       setSearchQuery(entry.label);
       void loadAirQuality({ lat: suggestion.latitude, lon: suggestion.longitude });
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError));
+      if (!controller.signal.aborted) {
+        setError(getErrorMessage(caughtError));
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [clearGeoError, saveRecentSearch, loadAirQuality]);
 
   const loadLocationWeather = useCallback(async (suggestion: LocationSuggestion) => {
+    weatherAbortRef.current?.abort();
+    const controller = new AbortController();
+    weatherAbortRef.current = controller;
+
     setLoading(true);
     setError(null);
     clearGeoError();
     setSearchQuery(suggestion.label);
 
     try {
-      const data = await getWeatherByLocation(suggestion);
+      const data = await getWeatherByLocation(suggestion, { signal: controller.signal });
+      if (controller.signal.aborted) {
+        return;
+      }
       setWeather(data);
       setLastUpdated(new Date());
       const entry = createLocationEntry(suggestion);
@@ -435,19 +520,34 @@ export function WeatherDashboard() {
       setSearchQuery(entry.label);
       void loadAirQuality({ lat: suggestion.latitude, lon: suggestion.longitude });
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError));
+      if (!controller.signal.aborted) {
+        setError(getErrorMessage(caughtError));
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [clearGeoError, saveRecentSearch, loadAirQuality]);
 
-  const loadCurrentLocation = async () => {
+  const loadCurrentLocation = useCallback(async () => {
+    weatherAbortRef.current?.abort();
+    const controller = new AbortController();
+    weatherAbortRef.current = controller;
+
     setLoading(true);
     setError(null);
+    clearGeoError();
 
     try {
       const coords = await getLocation();
-      const data = await getWeatherByCoords(coords);
+      if (controller.signal.aborted) {
+        return;
+      }
+      const data = await getWeatherByCoords(coords, { signal: controller.signal });
+      if (controller.signal.aborted) {
+        return;
+      }
       setWeather(data);
       setLastUpdated(new Date());
       const recentLabel = formatRecentLabel(data.current.name, data.current.country);
@@ -455,11 +555,15 @@ export function WeatherDashboard() {
       setSearchQuery(recentLabel);
       void loadAirQuality(coords);
     } catch (caughtError) {
-      setError(getErrorMessage(caughtError));
+      if (!controller.signal.aborted) {
+        setError(getErrorMessage(caughtError));
+      }
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [clearGeoError, getLocation, saveRecentSearch, loadAirQuality]);
 
   const handleRecentSearchSelect = useCallback(
     (entry: RecentSearchEntry) => {
@@ -542,8 +646,8 @@ export function WeatherDashboard() {
   }, [weather, windSpeedUnit]);
 
   const alerts = useMemo(
-    () => (weather ? checkAlerts(weather) : []),
-    [weather]
+    () => (weather ? checkAlerts(weather, { temperatureUnit, windSpeedUnit }) : []),
+    [weather, temperatureUnit, windSpeedUnit],
   );
 
   useEffect(() => {
@@ -552,6 +656,11 @@ export function WeatherDashboard() {
     } else {
       void loadCityWeather(DEFAULT_CITY);
     }
+
+    return () => {
+      weatherAbortRef.current?.abort();
+      aqiAbortRef.current?.abort();
+    };
     // Initial load only; recentSearches is intentionally read as a starting hint.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -567,16 +676,30 @@ export function WeatherDashboard() {
       }
     };
 
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsSettingsOpen(false);
+      }
+    };
+
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, [isSettingsOpen]);
 
   const refreshWeather = useCallback(() => {
     if (!weather) return;
 
-    const { coordinates, name, country } = weather.current;
+    const { coordinates, name, country, timezone } = weather.current;
     const label = formatRecentLabel(name, country);
-    void loadCoordsWeather(coordinates, label, { silent: true });
+    void loadCoordsWeather(coordinates, label, {
+      silent: true,
+      bypassCache: true,
+      location: { name, country, timezone },
+    });
   }, [weather, loadCoordsWeather]);
 
   useAutoRefresh(refreshWeather, autoRefreshInterval);
@@ -596,24 +719,23 @@ export function WeatherDashboard() {
           </div>
           <div className="relative flex items-center gap-3">
             <InfoButton />
-            <button
-              aria-expanded={isSettingsOpen}
-              aria-haspopup="dialog"
-              className="control-glass flex h-10 w-10 items-center justify-center sm:h-12 sm:w-12"
-              onClick={() => setIsSettingsOpen((current) => !current)}
-              title="Settings"
-              type="button"
-            >
-              <Settings2 className="h-5 w-5" />
-            </button>
-            <ThemeToggle isDark={isDark} onToggle={toggleTheme} />
-            {isSettingsOpen && (
-              <div
-                aria-label="Settings"
-                className="absolute right-0 top-full z-20 mt-3 w-64 rounded-2xl border border-white/25 bg-white/85 p-4 text-slate-900 shadow-lg backdrop-blur-sm dark:border-white/10 dark:bg-slate-950/85 dark:text-white"
-                ref={settingsRef}
-                role="dialog"
+            <div className="relative" ref={settingsRef}>
+              <button
+                aria-expanded={isSettingsOpen}
+                aria-haspopup="dialog"
+                className="control-glass flex h-10 w-10 items-center justify-center sm:h-12 sm:w-12"
+                onClick={() => setIsSettingsOpen((current) => !current)}
+                title="Settings"
+                type="button"
               >
+                <Settings2 className="h-5 w-5" />
+              </button>
+              {isSettingsOpen && (
+                <div
+                  aria-label="Settings"
+                  className="absolute right-0 top-full z-20 mt-3 w-64 rounded-2xl border border-white/25 bg-white/85 p-4 text-slate-900 shadow-lg backdrop-blur-sm dark:border-white/10 dark:bg-slate-950/85 dark:text-white"
+                  role="dialog"
+                >
                 <div className="space-y-4">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-600 dark:text-slate-300">
@@ -706,7 +828,9 @@ export function WeatherDashboard() {
                   </div>
                 </div>
               </div>
-            )}
+              )}
+            </div>
+            <ThemeToggle isDark={isDark} onToggle={toggleTheme} />
           </div>
         </header>
 
@@ -739,7 +863,12 @@ export function WeatherDashboard() {
 
         {error && <ErrorBanner message={error} />}
         {geoError && !error && !loading && <ErrorBanner message={geoError} />}
-        {!loading && weather && <AlertBanner alerts={alerts} />}
+        {!loading && weather && (
+          <AlertBanner
+            alerts={alerts}
+            key={`${weather.current.coordinates.lat.toFixed(3)}:${weather.current.coordinates.lon.toFixed(3)}`}
+          />
+        )}
 
         {loading && <LoadingState />}
 
@@ -765,6 +894,7 @@ export function WeatherDashboard() {
                   timezone={weather.current.timezone}
                   temperatureUnit={temperatureUnit}
                   timeMode={timeMode}
+                  windSpeedUnit={windSpeedUnit}
                 />
               </Suspense>
             </div>
@@ -778,11 +908,7 @@ export function WeatherDashboard() {
                     Metrics Snapshot
                   </h2>
                 </div>
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {lastUpdated
-                    ? `Updated ${formatTimeSince(lastUpdated)}`
-                    : 'Now'}
-                </span>
+                <UpdatedLabel lastUpdated={lastUpdated} />
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {extraMetrics.map((metric) => (

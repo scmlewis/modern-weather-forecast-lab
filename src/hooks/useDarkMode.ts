@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocalStorage } from './useLocalStorage';
 
 export const useDarkMode = () => {
@@ -8,8 +8,12 @@ export const useDarkMode = () => {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
+  const toggleTheme = useCallback(() => {
+    setIsDark((current) => !current);
+  }, [setIsDark]);
+
   return {
     isDark,
-    toggleTheme: () => setIsDark((current) => !current),
+    toggleTheme,
   };
 };

@@ -17,7 +17,7 @@ export const getWeatherGradient = (condition?: string) => {
     return 'from-zinc-950 via-indigo-950 to-slate-800';
   }
 
-  if (normalized.includes('mist') || normalized.includes('fog') || normalized.includes('haze')) {
+  if (normalized.includes('fog')) {
     return 'from-slate-400 via-zinc-300 to-sky-300 dark:from-slate-900 dark:via-zinc-800 dark:to-sky-950';
   }
 

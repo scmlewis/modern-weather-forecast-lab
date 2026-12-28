@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Wind } from 'lucide-react';
 import type { AirQualityData } from '../types/airQuality';
 import { AQI_LEVELS } from '../types/airQuality';
@@ -12,7 +13,7 @@ const formatPollutant = (value: number | null, unit: string): string => {
   return `${value.toFixed(1)} ${unit}`;
 };
 
-export function AirQualityCard({ data, loading }: AirQualityCardProps) {
+export const AirQualityCard = memo(function AirQualityCard({ data, loading }: AirQualityCardProps) {
   if (loading) {
     return (
       <section className="glass-card min-h-48 animate-pulse p-5 sm:p-6">
@@ -91,4 +92,4 @@ export function AirQualityCard({ data, loading }: AirQualityCardProps) {
       </p>
     </section>
   );
-}
+});
