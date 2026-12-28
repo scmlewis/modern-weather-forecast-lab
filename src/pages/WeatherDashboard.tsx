@@ -948,8 +948,9 @@ export function WeatherDashboard() {
               <Suspense fallback={<SectionSkeleton title="Live Precipitation" subtitle="Loading radar" />}>
                 <RainRadarMap
                   coordinates={weather.current.coordinates}
-                  isDark={isDark}
                   locationName={weather.current.name}
+                  temperatureUnit={temperatureUnit}
+                  windSpeedUnit={windSpeedUnit}
                 />
               </Suspense>
             </div>
