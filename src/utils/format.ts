@@ -10,11 +10,14 @@ export const convertTemp = (value: number, unit: TemperatureUnit) =>
 export const roundTemp = (value: number, unit: TemperatureUnit = 'c') =>
   `${Math.round(convertTemp(value, unit))}\u00b0`;
 
-export const formatSpeed = (value: number, unit: WindSpeedUnit = 'ms'): string => {
-  const converted = unit === 'kmh' ? value * 3.6 : unit === 'mph' ? value * 2.237 : value;
-  const label = unit === 'ms' ? 'm/s' : unit === 'kmh' ? 'km/h' : 'mph';
-  return `${converted.toFixed(1)} ${label}`;
-};
+export const convertSpeed = (value: number, unit: WindSpeedUnit = 'ms'): number =>
+  unit === 'kmh' ? value * 3.6 : unit === 'mph' ? value * 2.237 : value;
+
+export const getWindSpeedLabel = (unit: WindSpeedUnit = 'ms'): string =>
+  unit === 'ms' ? 'm/s' : unit === 'kmh' ? 'km/h' : 'mph';
+
+export const formatSpeed = (value: number, unit: WindSpeedUnit = 'ms'): string =>
+  `${convertSpeed(value, unit).toFixed(1)} ${getWindSpeedLabel(unit)}`;
 
 const CARDINAL_DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 

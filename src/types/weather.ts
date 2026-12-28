@@ -26,6 +26,7 @@ export interface CurrentWeather {
   precipitationRate: number | null;
   uvIndex: number | null;
   condition: WeatherCondition;
+  currentTime: string;
   sunrise: string;
   sunset: string;
   timezone: string;
@@ -36,8 +37,11 @@ export interface ForecastPoint {
   temperature: number;
   feelsLike: number;
   windSpeed: number;
+  windGusts: number;
   condition: WeatherCondition;
   precipitationChance: number;
+  precipitation: number;
+  uvIndex: number | null;
 }
 
 export interface DailyForecast {
@@ -47,6 +51,9 @@ export interface DailyForecast {
   condition: WeatherCondition;
   precipitationSum: number;
   maxWindSpeed: number;
+  sunrise: string;
+  sunset: string;
+  uvIndexMax: number | null;
 }
 
 export interface WeatherBundle {
@@ -123,6 +130,7 @@ export interface OpenMeteoForecastResponse {
     cloud_cover?: number[];
     wind_gusts_10m?: number[];
     precipitation?: number[];
+    uv_index?: number[];
   };
   daily: {
     time: string[];
@@ -133,6 +141,7 @@ export interface OpenMeteoForecastResponse {
     wind_speed_10m_max: number[];
     sunrise: string[];
     sunset: string[];
+    uv_index_max?: number[];
   };
 }
 

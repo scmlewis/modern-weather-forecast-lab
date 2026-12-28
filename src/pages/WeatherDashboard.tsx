@@ -3,6 +3,7 @@ import { Cloud, CloudRain, Compass, Eye, Gauge, Settings2, Sun, Wind } from 'luc
 import { AnimatedWeatherBackground } from '../components/AnimatedWeatherBackground';
 import { AirQualityCard } from '../components/AirQualityCard';
 import { AlertBanner } from '../components/AlertBanner';
+import { CompareCitiesModal } from '../components/CompareCitiesModal';
 import { CurrentWeatherCard } from '../components/CurrentWeatherCard';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { FavoritesBar } from '../components/FavoritesBar';
@@ -13,6 +14,7 @@ import { RecentSearches } from '../components/RecentSearches';
 import { SearchBar } from '../components/SearchBar';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useDarkMode } from '../hooks/useDarkMode';
+import { useFavoritesWeather } from '../hooks/useFavoritesWeather';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useLocationAutocomplete } from '../hooks/useLocationAutocomplete';
 import { useLocalStorage } from '../hooks/useLocalStorage';
@@ -88,6 +90,12 @@ const ForecastDetails = lazy(() =>
 const HourlyChart = lazy(() =>
   import('../components/HourlyChart').then((module) => ({
     default: module.HourlyChart,
+  })),
+);
+
+const RainRadarMap = lazy(() =>
+  import('../components/RainRadarMap').then((module) => ({
+    default: module.RainRadarMap,
   })),
 );
 
@@ -239,6 +247,7 @@ export function WeatherDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [temperatureUnit, setTemperatureUnit] = useLocalStorage<TemperatureUnit>(
     'weather-temperature-unit',
     'c',
@@ -259,6 +268,7 @@ export function WeatherDashboard() {
   const [airQuality, setAirQuality] = useState<AirQualityData | null>(null);
   const [airQualityLoading, setAirQualityLoading] = useState(false);
   const [favorites, setFavorites] = useLocalStorage<FavoriteEntry[]>('weather-favorites', []);
+  const favoritePreviews = useFavoritesWeather(favorites);
   const { getLocation, isLocating, geoError, clearGeoError } = useGeolocation();
   const { isDark, toggleTheme } = useDarkMode();
   const {
@@ -849,8 +859,11 @@ export function WeatherDashboard() {
           />
           <FavoritesBar
             favorites={favorites}
-            onSelect={handleFavoriteSelect}
+            onCompare={() => setIsCompareOpen(true)}
             onRemove={handleFavoriteRemove}
+            onSelect={handleFavoriteSelect}
+            previews={favoritePreviews}
+            temperatureUnit={temperatureUnit}
           />
           <div className="mt-2.5">
             <RecentSearches
@@ -889,6 +902,7 @@ export function WeatherDashboard() {
               </div>
               <Suspense fallback={<SectionSkeleton title="Planning View" subtitle="Loading forecast" />}>
                 <ForecastDetails
+                  allHourly={weather.hourly}
                   hourly={hourlyOverview}
                   weekly={weeklyOverview}
                   timezone={weather.current.timezone}
@@ -921,17 +935,36 @@ export function WeatherDashboard() {
                 ))}
               </div>
             </section>
-            <Suspense fallback={<SectionSkeleton title="Hourly Temperature" subtitle="Loading chart" />}>
-              <HourlyChart
-                hourly={hourlyChart}
-                temperatureUnit={temperatureUnit}
-                timeMode={timeMode}
-                timezone={weather.current.timezone}
-              />
-            </Suspense>
+            <div className="grid gap-3 sm:gap-3.5 lg:grid-cols-2">
+              <Suspense fallback={<SectionSkeleton title="Hourly Temperature" subtitle="Loading chart" />}>
+                <HourlyChart
+                  hourly={hourlyChart}
+                  temperatureUnit={temperatureUnit}
+                  timeMode={timeMode}
+                  windSpeedUnit={windSpeedUnit}
+                  timezone={weather.current.timezone}
+                />
+              </Suspense>
+              <Suspense fallback={<SectionSkeleton title="Live Precipitation" subtitle="Loading radar" />}>
+                <RainRadarMap
+                  coordinates={weather.current.coordinates}
+                  isDark={isDark}
+                  locationName={weather.current.name}
+                />
+              </Suspense>
+            </div>
           </>
         )}
       </div>
+      <CompareCitiesModal
+        favorites={favorites}
+        isOpen={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        onSelectCity={handleFavoriteSelect}
+        previews={favoritePreviews}
+        temperatureUnit={temperatureUnit}
+        windSpeedUnit={windSpeedUnit}
+      />
     </main>
   );
 }

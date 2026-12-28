@@ -27,7 +27,7 @@ const WEATHER_TTL_MS = 30 * 60 * 1000;
 const GEOCODE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MIN_SEARCH_LENGTH = 2;
 
-const cache = createCache('weather-cache-v2');
+const cache = createCache('weather-cache-v3');
 
 export interface WeatherRequestOptions {
   signal?: AbortSignal;
@@ -103,7 +103,10 @@ const forecastParams = ({ lat, lon }: Coordinates) => ({
     'apparent_temperature',
     'weather_code',
     'wind_speed_10m',
+    'wind_gusts_10m',
     'precipitation_probability',
+    'precipitation',
+    'uv_index',
     'visibility',
   ].join(','),
   daily: [
@@ -114,6 +117,7 @@ const forecastParams = ({ lat, lon }: Coordinates) => ({
     'wind_speed_10m_max',
     'sunrise',
     'sunset',
+    'uv_index_max',
   ].join(','),
 });
 
@@ -175,8 +179,11 @@ const normalizeForecast = (
     temperature: data.hourly.temperature_2m[index],
     feelsLike: data.hourly.apparent_temperature[index],
     windSpeed: data.hourly.wind_speed_10m[index],
+    windGusts: data.hourly.wind_gusts_10m?.[index] ?? data.hourly.wind_speed_10m[index] ?? 0,
     condition: getWeatherCondition(data.hourly.weather_code[index]),
     precipitationChance: data.hourly.precipitation_probability[index] ?? 0,
+    precipitation: data.hourly.precipitation?.[index] ?? 0,
+    uvIndex: data.hourly.uv_index?.[index] ?? null,
   }));
 
   const daily: DailyForecast[] = data.daily.time.map((date, index) => ({
@@ -186,6 +193,9 @@ const normalizeForecast = (
     condition: getWeatherCondition(data.daily.weather_code[index]),
     precipitationSum: data.daily.precipitation_sum[index] ?? 0,
     maxWindSpeed: data.daily.wind_speed_10m_max[index] ?? 0,
+    sunrise: data.daily.sunrise[index],
+    sunset: data.daily.sunset[index],
+    uvIndexMax: data.daily.uv_index_max?.[index] ?? null,
   }));
 
   const current: CurrentWeather = {
@@ -207,6 +217,7 @@ const normalizeForecast = (
     precipitationRate: data.current.precipitation ?? resolveHourlyValue(data.hourly.precipitation),
     uvIndex: data.current.uv_index ?? null,
     condition: getWeatherCondition(data.current.weather_code),
+    currentTime: data.current.time,
     sunrise: data.daily.sunrise[0],
     sunset: data.daily.sunset[0],
     timezone: label.timezone ?? data.timezone,
