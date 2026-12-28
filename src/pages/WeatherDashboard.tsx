@@ -743,7 +743,7 @@ export function WeatherDashboard() {
               {isSettingsOpen && (
                 <div
                   aria-label="Settings"
-                  className="absolute right-0 top-full z-20 mt-3 w-64 rounded-2xl border border-white/25 bg-white/85 p-4 text-slate-900 shadow-lg backdrop-blur-sm dark:border-white/10 dark:bg-slate-950/85 dark:text-white"
+                  className="absolute -left-[50px] top-full z-50 mt-2 w-[min(calc(100vw-1.5rem),18rem)] rounded-2xl border border-white/25 bg-white/95 p-4 text-slate-900 shadow-xl backdrop-blur-md dark:border-white/10 dark:bg-slate-950/95 dark:text-white md:left-auto md:right-0 md:mt-3 md:w-64"
                   role="dialog"
                 >
                 <div className="space-y-4">
