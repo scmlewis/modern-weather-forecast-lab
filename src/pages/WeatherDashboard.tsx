@@ -726,7 +726,7 @@ export function WeatherDashboard() {
     <main className={`relative min-h-screen overflow-hidden bg-gradient-to-br ${gradient} px-3 py-3 text-slate-900 transition-colors duration-700 dark:text-white sm:px-5 sm:py-4 lg:px-6`}>
       <AnimatedWeatherBackground condition={weather?.current.condition.main} />
       <div className="relative z-10 mx-auto flex max-w-7xl flex-col gap-3 sm:gap-3.5">
-        <header className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <header className="relative z-30 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-white/75 dark:text-sky-100/70">
               Open-Meteo Dashboard
@@ -853,7 +853,7 @@ export function WeatherDashboard() {
           </div>
         </header>
 
-        <section className="glass-card p-3 sm:p-4">
+        <section className="glass-card relative z-20 p-3 hover:translate-y-0 sm:p-4">
           <SearchBar
             loading={loading}
             locating={isLocating}
@@ -905,7 +905,7 @@ export function WeatherDashboard() {
 
         {!loading && weather && (
           <>
-            <div className="grid gap-3 sm:gap-3.5 lg:grid-cols-[1fr_1.55fr] lg:items-start">
+            <div className="relative z-0 grid gap-3 sm:gap-3.5 lg:grid-cols-[1fr_1.55fr] lg:items-start">
               <div className="space-y-3">
                 <CurrentWeatherCard
                   weather={weather.current}
