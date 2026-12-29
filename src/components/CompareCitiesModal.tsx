@@ -76,6 +76,7 @@ export function CompareCitiesModal({
             </h2>
           </div>
           <button
+            aria-label="Close comparison"
             className="rounded-full p-1.5 text-slate-500 transition hover:bg-black/10 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
             onClick={onClose}
             title="Close"

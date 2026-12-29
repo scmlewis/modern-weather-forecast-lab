@@ -31,6 +31,7 @@ export function InfoButton() {
   return (
     <>
       <button
+        aria-label="About this app"
         className="control-glass flex h-10 w-10 items-center justify-center"
         onClick={() => setIsOpen(true)}
         title="About this app"
@@ -48,6 +49,7 @@ export function InfoButton() {
             aria-label="About this app"
           >
             <button
+              aria-label="Close"
               className="absolute right-4 top-4 rounded-full p-1 text-slate-500 transition hover:bg-black/10 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
               onClick={() => setIsOpen(false)}
               title="Close"

@@ -131,6 +131,7 @@ export const CurrentWeatherCard = memo(function CurrentWeatherCard({
         </div>
         {onToggleFavorite && (
           <button
+            aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
             className={`rounded-full p-1.5 transition ${
               isFavorite
                 ? 'text-amber-500 hover:text-amber-600'

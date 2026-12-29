@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Cloud, CloudRain, Compass, Eye, Gauge, Settings2, Sun, Wind } from 'lucide-react';
+import { Cloud, CloudRain, Compass, Eye, Gauge, RefreshCw, Settings2, Sun, WifiOff, Wind } from 'lucide-react';
 import { AnimatedWeatherBackground } from '../components/AnimatedWeatherBackground';
 import { AirQualityCard } from '../components/AirQualityCard';
 import { AlertBanner } from '../components/AlertBanner';
@@ -19,6 +19,7 @@ import { useGeolocation } from '../hooks/useGeolocation';
 import { useLocationAutocomplete } from '../hooks/useLocationAutocomplete';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { getAirQuality } from '../services/airQualityService';
 import {
   getWeatherByCoords,
@@ -262,6 +263,8 @@ export function WeatherDashboard() {
     null,
   );
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isOnline = useOnlineStatus();
   const [storedRecentSearches, setStoredRecentSearches] = useLocalStorage<
     RecentSearchEntry[] | string[]
   >('weather-recent-searches', []);
@@ -700,16 +703,21 @@ export function WeatherDashboard() {
     };
   }, [isSettingsOpen]);
 
-  const refreshWeather = useCallback(() => {
+  const refreshWeather = useCallback(async () => {
     if (!weather) return;
 
     const { coordinates, name, country, timezone } = weather.current;
     const label = formatRecentLabel(name, country);
-    void loadCoordsWeather(coordinates, label, {
-      silent: true,
-      bypassCache: true,
-      location: { name, country, timezone },
-    });
+    setIsRefreshing(true);
+    try {
+      await loadCoordsWeather(coordinates, label, {
+        silent: true,
+        bypassCache: true,
+        location: { name, country, timezone },
+      });
+    } finally {
+      setIsRefreshing(false);
+    }
   }, [weather, loadCoordsWeather]);
 
   useAutoRefresh(refreshWeather, autoRefreshInterval);
@@ -733,6 +741,7 @@ export function WeatherDashboard() {
               <button
                 aria-expanded={isSettingsOpen}
                 aria-haspopup="dialog"
+                aria-label="Settings"
                 className="control-glass flex h-10 w-10 items-center justify-center"
                 onClick={() => setIsSettingsOpen((current) => !current)}
                 title="Settings"
@@ -874,6 +883,15 @@ export function WeatherDashboard() {
           </div>
         </section>
 
+        {!isOnline && (
+          <div
+            className="flex items-center gap-2 rounded-2xl border border-amber-200/70 bg-amber-50/85 px-4 py-2.5 text-xs font-semibold text-amber-900 shadow-sm backdrop-blur-sm dark:border-amber-400/20 dark:bg-amber-950/55 dark:text-amber-100"
+            role="status"
+          >
+            <WifiOff className="h-4 w-4 shrink-0" />
+            <span>You&apos;re offline — showing cached weather data where available.</span>
+          </div>
+        )}
         {error && <ErrorBanner message={error} />}
         {geoError && !error && !loading && <ErrorBanner message={geoError} />}
         {!loading && weather && (
@@ -922,7 +940,20 @@ export function WeatherDashboard() {
                     Metrics Snapshot
                   </h2>
                 </div>
-                <UpdatedLabel lastUpdated={lastUpdated} />
+                <div className="flex items-center gap-2">
+                  <UpdatedLabel lastUpdated={lastUpdated} />
+                  <button
+                    aria-label="Refresh weather data"
+                    className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/35 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-white/55 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/10 dark:text-slate-200 dark:hover:bg-white/20"
+                    disabled={isRefreshing || !isOnline}
+                    onClick={() => void refreshWeather()}
+                    title={isOnline ? 'Refresh weather now' : 'Offline'}
+                    type="button"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    <span>{isRefreshing ? 'Refreshing' : 'Refresh'}</span>
+                  </button>
+                </div>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7">
                 {extraMetrics.map((metric) => (

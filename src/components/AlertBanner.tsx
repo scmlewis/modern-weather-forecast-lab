@@ -36,6 +36,7 @@ export function AlertBanner({ alerts }: AlertBannerProps) {
             </div>
           </div>
           <button
+            aria-label={`Dismiss ${alert.type} alert`}
             className="rounded-full p-1 transition hover:bg-white/20"
             onClick={() => setDismissed((prev) => new Set([...prev, alert.id]))}
             title="Dismiss alert"

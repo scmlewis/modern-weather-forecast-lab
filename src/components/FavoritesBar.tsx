@@ -69,6 +69,7 @@ export function FavoritesBar({
                 )}
               </button>
               <button
+                aria-label={`Remove ${favorite.name} from favorites`}
                 className="rounded-full p-0.5 text-slate-400 opacity-0 transition hover:bg-white/30 hover:text-slate-600 group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-300"
                 onClick={(e) => {
                   e.stopPropagation();
